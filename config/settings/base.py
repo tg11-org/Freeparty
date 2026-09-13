@@ -409,6 +409,8 @@ TG11_OIDC_CLIENT_SECRET = env("TG11_OIDC_CLIENT_SECRET", default="")
 TG11_OIDC_REDIRECT_URI = env("TG11_OIDC_REDIRECT_URI", default="")
 TG11_OIDC_SCOPES = "openid profile email tg11.profile"
 TG11_APPLICATION = "freeparty"
+# This deployment and FurryParty are one federation; the link rows say so.
+TG11_AUTH_FEDERATION_ID = env("TG11_AUTH_FEDERATION_ID", default="")
 
 TG11_AUTH_BASE_TEMPLATE = "base.html"
 TG11_AUTH_ACCOUNT_URL = "/accounts/manage/"
