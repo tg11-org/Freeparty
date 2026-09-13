@@ -8,15 +8,20 @@ from apps.accounts.models import TOTPDevice
 
 
 def refuse_when_local_2fa(user, claims) -> None:
-    """Do not let a single TG11 password stand in for password + TOTP.
+    """An account with a second factor here must not be signed in with one factor.
 
-    TG11 does not do MFA yet (it is schema-ready, not implemented), so for an
-    account that has enabled two-factor authentication *here*, signing in
-    through TG11 would silently drop a factor. Until the provider can assert a
-    second factor, those accounts keep using the local login.
+    TG11 now does MFA itself and says so in the ID token (`amr`/`acr`), so the
+    rule is no longer "refuse TG11 entirely" - it is "TG11 must have checked a
+    second factor too". Someone with 2FA on FreeParty therefore either enables it on
+    their TG11 account, or keeps using the local login. Either way they never
+    lose a factor.
     """
-    if TOTPDevice.objects.filter(user=user, verified=True).exists():
-        raise AuthError(
-            "This account uses two-factor authentication on FreeParty, so it cannot be signed in "
-            "with TG11 yet. Use your password and authenticator code here."
-        )
+    if not TOTPDevice.objects.filter(user=user, verified=True).exists():
+        return
+    if claims.used_second_factor:
+        return
+    raise AuthError(
+        "This account uses two-factor authentication on FreeParty, so a TG11 sign-in has to use one too. "
+        "Turn on two-factor authentication for your TG11 account (Account -> Security), then try again - "
+        "or sign in here with your password and authenticator code."
+    )
