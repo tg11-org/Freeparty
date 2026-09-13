@@ -109,6 +109,8 @@ INSTALLED_APPS = [
     "apps.profiles",
     "apps.social",
     "apps.timelines",
+
+    "tg11_auth",
 ]
 
 MIDDLEWARE = [
@@ -139,6 +141,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "apps.core.context_processors.inbox_counts",
                 "apps.core.context_processors.custom_theme_settings",
+                "tg11_auth.context_processors.tg11",
             ],
         },
     },
@@ -389,3 +392,28 @@ if ACCOUNT_PURGE_ENABLED:
             "schedule": crontab(hour=ACCOUNT_PURGE_CRON_HOUR, minute=ACCOUNT_PURGE_CRON_MINUTE),
         }
     }
+
+
+# --- TG11 single sign-on ------------------------------------------------------
+# Identity lives at accounts.tg11.org. FreeParty keeps its own accounts, actors
+# and data; only the TG11 UUID is stored, in tg11_auth_tg11identitylink.
+# See TG11Accounts docs/TG11_IDENTITY.md.
+AUTHENTICATION_BACKENDS = [
+    "django.contrib.auth.backends.ModelBackend",
+    "tg11_auth.backends.TG11Backend",
+]
+
+TG11_OIDC_ISSUER = env("TG11_OIDC_ISSUER", default="")
+TG11_OIDC_CLIENT_ID = env("TG11_OIDC_CLIENT_ID", default="")
+TG11_OIDC_CLIENT_SECRET = env("TG11_OIDC_CLIENT_SECRET", default="")
+TG11_OIDC_REDIRECT_URI = env("TG11_OIDC_REDIRECT_URI", default="")
+TG11_OIDC_SCOPES = "openid profile email tg11.profile"
+TG11_APPLICATION = "freeparty"
+
+TG11_AUTH_BASE_TEMPLATE = "base.html"
+TG11_AUTH_ACCOUNT_URL = "/accounts/manage/"
+TG11_AUTH_LOGIN_REDIRECT = "/"
+TG11_AUTH_POST_LOGOUT_REDIRECT = "/"
+# An account with a local second factor must not be signed in with a single
+# TG11 password; see apps/accounts/tg11.py.
+TG11_AUTH_LOGIN_GUARD = "apps.accounts.tg11.refuse_when_local_2fa"

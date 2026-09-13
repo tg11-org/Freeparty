@@ -7,4 +7,9 @@
   <button class="button" type="submit">Login</button>
 </form>
 <p><a href="{% url 'accounts:password-reset' %}">Forgot password?</a></p>
+{% if tg11_configured %}
+  <p style="margin-top:1.25rem;color:var(--text2);">or</p>
+  <p><a class="button" href="{% url 'tg11_auth:login' %}">Continue with TG11</a></p>
+  <p style="color:var(--text2);font-size:0.9rem;">One TG11 account signs you in to every TG11 service.</p>
+{% endif %}
 {% endblock %}

@@ -15,6 +15,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN useradd --create-home --shell /bin/bash appuser
 
 COPY requirements.txt /app/requirements.txt
+COPY vendor /app/vendor
 RUN pip install -r /app/requirements.txt
 
 COPY . /app

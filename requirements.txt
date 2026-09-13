@@ -19,3 +19,8 @@ sentry-sdk[django]>=2.14,<3
 playwright>=1.52,<1.53
 pyotp>=2.9,<3
 qrcode>=7.4,<8
+
+# TG11 ecosystem single sign-on. The wheel is built from TG11Accounts
+# clients/django and vendored so the image build needs no git access.
+joserfc>=1.0,<2
+tg11-auth @ file:///app/vendor/tg11_auth-0.1.0-py3-none-any.whl

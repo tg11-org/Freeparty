@@ -19,6 +19,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("", include("apps.core.urls")),
     path("accounts/", include("apps.accounts.urls")),
+    path("auth/tg11/", include("tg11_auth.urls")),
     path("actors/", include("apps.actors.urls")),
     path("federation/", include("apps.federation.urls")),
     path("profiles/", include("apps.profiles.urls")),
