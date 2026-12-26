@@ -3,6 +3,9 @@ djangorestframework>=3.15,<3.16
 django-environ>=0.11,<0.12
 psycopg[binary]>=3.2,<3.3
 celery>=5.4,<5.5
+# Celery's Redis transport. kombu 5.7 needs redis-py >= 6.1, which conflicts with
+# the redis pin below, so keep these two in step.
+kombu>=5.3.4,<5.7
 redis>=5.0,<5.1
 django-redis>=5.4,<5.5
 channels>=4.1,<4.2
@@ -23,4 +26,4 @@ qrcode>=7.4,<8
 # TG11 ecosystem single sign-on. The wheel is built from TG11Accounts
 # clients/django and vendored so the image build needs no git access.
 joserfc>=1.0,<2
-tg11-auth @ file:///app/vendor/tg11_auth-0.1.0-py3-none-any.whl
+./vendor/tg11_auth-0.1.0-py3-none-any.whl
