@@ -1496,6 +1496,16 @@
       }
     })();
     </script>
+    <script>
+    // Click-to-load for third-party video embeds (nothing loads from YouTube/Vimeo/Giphy until clicked)
+    document.addEventListener('click', function (e) {
+      var btn = e.target.closest && e.target.closest('[data-embed-load]');
+      if (!btn) return;
+      var wrap = btn.parentNode, tpl = wrap.querySelector('template');
+      if (!tpl) return;
+      wrap.replaceChildren(tpl.content.cloneNode(true));
+    });
+    </script>
     <!-- Badge API for PWA app badge count (Android/Chrome only, iOS Safari not supported) -->
     <script>
     (function () {

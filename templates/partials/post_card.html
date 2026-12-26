@@ -173,7 +173,14 @@
           <div style="margin:0.5rem 0;border-radius:0.6rem;overflow:hidden;border:1px solid var(--border);">
             <div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;">
               <div style="position:absolute;top:0;left:0;width:100%;height:100%;display:flex;">
-                <div class="oembed-wrap">{{ preview.embed_html|safe }}</div>
+                <div class="oembed-wrap">
+                  <button type="button" class="embed-facade" data-embed-load style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.35rem;background:var(--surface2);color:var(--text);border:0;cursor:pointer;padding:1rem;text-align:center;font:inherit;">
+                    <span style="font-size:2rem;line-height:1;">&#9654;</span>
+                    <span style="font-weight:600;font-size:0.9rem;">Play video</span>
+                    <span style="font-size:0.75rem;color:var(--text2);">Loads from {{ preview.site_name|default:"an external site" }}, which may set its own cookies.</span>
+                  </button>
+                  <template>{{ preview.embed_html|safe }}</template>
+                </div>
               </div>
             </div>
             <div style="padding:0.5rem 0.75rem;background:var(--surface2);">
