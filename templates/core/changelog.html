@@ -11,6 +11,26 @@
 
   <section style="margin-bottom:2.5rem;">
     <h2 style="font-size:1.1rem;border-bottom:1px solid var(--border);padding-bottom:0.4rem;">
+      2026-10-08 &mdash; Optional Ad-Campaign Attribution (Off by Default)
+    </h2>
+    <ul>
+      <li>An operator can now enable a privacy-preserving way to see which advertising brought in new members. When it is enabled, arriving through a tracked link stores only the campaign number in a first-party cookie for 30 days, and creating an account then reports that number to the operator's own server as one signup. No user, device or IP identifier is stored or sent, and no third-party tracking pixels are involved.</li>
+      <li>Nothing happens unless both <code>ADS_REPORT_URL</code> and <code>ADS_REPORT_TOKEN</code> are configured, so self-hosted copies do nothing by default. The hosted freeparty.dev has it enabled.</li>
+    </ul>
+  </section>
+
+  <section style="margin-bottom:2.5rem;">
+    <h2 style="font-size:1.1rem;border-bottom:1px solid var(--border);padding-bottom:0.4rem;">
+      2026-10-03 &mdash; Invalid Pagination Input Handling
+    </h2>
+    <ul>
+      <li>Malformed page query parameters now safely show the first page instead of producing a server error; numeric page requests beyond the available results continue to show the last page.</li>
+      <li>Added a WSL-safe production deployment script that transfers patches as files, checks and backs up server worktrees, and verifies refreshed services.</li>
+    </ul>
+  </section>
+
+  <section style="margin-bottom:2.5rem;">
+    <h2 style="font-size:1.1rem;border-bottom:1px solid var(--border);padding-bottom:0.4rem;">
       2026-05-15 &mdash; Link Embed Fixes: YouTube/Vimeo/Giphy Restoration, CSP Hardening for Cloudflare
     </h2>
     <ul>

@@ -18,6 +18,10 @@
   <h2>Support request form</h2>
   <form method="post" style="display:grid;gap:0.75rem;">
     {% csrf_token %}
+    <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden;">
+      <label for="{{ support_form.website.id_for_label }}">Website</label>
+      {{ support_form.website }}
+    </div>
     {% if support_form.non_field_errors %}
       <ul class="field-errors">{% for error in support_form.non_field_errors %}<li>{{ error }}</li>{% endfor %}</ul>
     {% endif %}

@@ -23,9 +23,16 @@ class SupportRequestForm(forms.Form):
     username = forms.CharField(max_length=100, required=False)
     email = forms.EmailField()
     message = forms.CharField(widget=forms.Textarea(attrs={"rows": 6}))
+    website = forms.CharField(
+        required=False,
+        widget=forms.TextInput(attrs={"autocomplete": "off", "tabindex": "-1"}),
+    )
 
     def support_type_label(self) -> str:
         return dict(self.SUPPORT_TYPE_CHOICES).get(self.cleaned_data["support_type"], "General question")
+
+    def is_honeypot_tripped(self) -> bool:
+        return bool((self.cleaned_data.get("website") or "").strip())
 
 
 class EmailDiagnosticsForm(forms.Form):
