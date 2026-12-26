@@ -9,6 +9,23 @@
     Manage security settings, deactivation and deletion.
   </p>
 
+  {% if tg11_configured %}
+  <article class="field-wrap" style="border:1px solid var(--border);border-radius:10px;padding:1rem;margin-bottom:1rem;">
+    <h3 style="margin-top:0;">TG11 account</h3>
+    {% if tg11_linked %}
+      <p style="color:var(--success);">&#10003; This account is linked to your TG11 identity.</p>
+      <form method="post" action="{% url 'tg11_auth:unlink' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="/accounts/manage/">
+        <button class="button" type="submit">Unlink TG11</button>
+      </form>
+    {% else %}
+      <p>Link your TG11 account to sign in here with one identity shared across every TG11 service.</p>
+      <a class="button" href="{% url 'tg11_auth:link' %}?next=/accounts/manage/">Link my TG11 account</a>
+    {% endif %}
+  </article>
+  {% endif %}
+
   {# ---- Two-Factor Authentication ---- #}
   <article class="field-wrap" style="border:1px solid var(--border);border-radius:10px;padding:1rem;margin-bottom:1rem;">
     <h3 style="margin-top:0;">Two-Factor Authentication (TOTP)</h3>

@@ -1,0 +1,21 @@
+{% extends base_template %}
+{# Overrides the tg11_auth template so a TG11 user with no account here is sent to signup. #}
+{% block title %}Sign-in problem{% endblock %}
+{% block content %}
+{% if "self-registration is disabled" in message %}
+  <h2>Create your FreeParty account first</h2>
+  <p>There is no FreeParty account for that TG11 identity yet. Sign up here with the same email address, then choose Continue with TG11 again to link the two.</p>
+  <p>
+    <a class="button" href="{% url 'accounts:signup' %}">Sign up</a>
+    <a class="button" href="{{ home_url }}">Back to the site</a>
+  </p>
+{% else %}
+  <h2>We could not finish that sign-in</h2>
+  <p>{{ message }}</p>
+  <p>
+    {% if retry %}<a class="button" href="{% url 'tg11_auth:login' %}">Try again</a>{% endif %}
+    <a class="button" href="{{ home_url }}">Back to the site</a>
+  </p>
+  <p style="color:var(--text2);">Nothing was changed on your account.</p>
+{% endif %}
+{% endblock %}

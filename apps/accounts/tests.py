@@ -1,3 +1,5 @@
+import time
+import uuid
 from types import SimpleNamespace
 from datetime import timedelta
 from smtplib import SMTPRecipientsRefused
@@ -15,6 +17,8 @@ from apps.accounts.services import AccountLifecycleService, VerificationService
 from apps.accounts.tasks import _deliver_transactional_email, send_password_reset_email
 from apps.core.models import AsyncTaskExecution
 from apps.profiles.models import GuardianEmailVerificationToken
+from tg11_auth.client import Claims
+from tg11_auth.models import TG11IdentityLink
 
 
 class UserModelTests(TestCase):
@@ -487,3 +491,30 @@ class AccountRetentionPurgeTests(TestCase):
 		result = AccountLifecycleService.purge_expired_accounts(dry_run=True)
 		self.assertEqual(result["purged_total"], 1)
 		self.assertTrue(User.objects.filter(id=u.id).exists())
+
+class TG11SignInTests(TestCase):
+	def _finish_sign_in(self, **claims):
+		session = self.client.session
+		session["tg11_auth_flow"] = {"state": "s1", "mode": "login", "created": time.time(), "next": ""}
+		session.save()
+		identity = Claims(subject=str(uuid.uuid4()), account_state="active", email_verified=True, **claims)
+		with patch("tg11_auth.views.get_client") as get_client:
+			get_client.return_value.exchange.return_value = identity
+			return self.client.get(reverse("tg11_auth:callback"), {"state": "s1", "code": "c1"})
+
+	def test_unknown_tg11_identity_is_sent_to_signup_without_an_account(self):
+		response = self._finish_sign_in(email="new@example.com", preferred_username="newperson")
+		self.assertEqual(response.status_code, 403)
+		self.assertContains(response, "Create your FreeParty account first", status_code=403)
+		self.assertContains(response, reverse("accounts:signup"), status_code=403)
+		self.assertFalse(User.objects.exists())
+		self.assertNotIn("_auth_user_id", self.client.session)
+
+	def test_existing_account_signs_in_and_can_unlink(self):
+		user = User.objects.create_user(email="known@example.com", username="known", password="secret12345")
+		response = self._finish_sign_in(email="known@example.com", preferred_username="known")
+		self.assertEqual(response.status_code, 302)
+		self.assertEqual(self.client.session["_auth_user_id"], str(user.pk))
+		response = self.client.post(reverse("tg11_auth:unlink"))
+		self.assertEqual(response.status_code, 302)
+		self.assertFalse(TG11IdentityLink.objects.filter(user=user).exists())

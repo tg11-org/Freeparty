@@ -34,3 +34,4 @@ PM_*
 PROJECT_STATUS.md
 SECURITY_HARDENING*
 .env.remote
+.env.bak*
