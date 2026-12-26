@@ -191,7 +191,7 @@ def signup_view(request: HttpRequest) -> HttpResponse:
 				user.actor.profile,
 				form.cleaned_data.get("guardian_email", ""),
 			)
-		login(request, user)
+		login(request, user, backend="django.contrib.auth.backends.ModelBackend")
 		send_verification_email.delay(str(user.id))
 		if form.cleaned_data.get("is_under_18"):
 			messages.success(request, "Account created. Check your email to verify your address, and ask your parent or guardian to check their email to finish minor account setup.")
