@@ -412,6 +412,10 @@ TG11_APPLICATION = "freeparty"
 # This deployment and FurryParty are one federation; the link rows say so.
 TG11_AUTH_FEDERATION_ID = env("TG11_AUTH_FEDERATION_ID", default="")
 
+# New people sign up here first. Signup collects the terms and guidelines
+# acceptance and the under-18 setup, which a TG11 sign-in would skip. It also
+# means every account has a local password, so unlinking TG11 always works.
+TG11_AUTH_AUTOCREATE = False
 TG11_AUTH_BASE_TEMPLATE = "base.html"
 TG11_AUTH_ACCOUNT_URL = "/accounts/manage/"
 TG11_AUTH_LOGIN_REDIRECT = "/"
