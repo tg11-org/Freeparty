@@ -203,7 +203,7 @@ def support_view(request: HttpRequest) -> HttpResponse:
 
 	form = SupportRequestForm(request.POST or None, initial=initial)
 	mailto_url = ""
-	if request.method == "POST" and form.is_valid():
+	if request.method == "POST" and form.is_valid() and not form.is_honeypot_tripped():
 		support_type_label = form.support_type_label()
 		subject = f"[{support_type_label}] {form.cleaned_data['subject_summary'].strip()}"
 		body_lines = [

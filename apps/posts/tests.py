@@ -473,6 +473,20 @@ class LinkPreviewTests(TestCase):
 		self.assertContains(response, "Example preview")
 		self.assertContains(response, "Preview description")
 
+	def test_video_embed_waits_for_a_click(self):
+		iframe = '<iframe src="https://www.youtube.com/embed/abc123"></iframe>'
+		LinkPreview.objects.create(
+			post=self.post,
+			url="https://www.youtube.com/watch?v=abc123",
+			title="Example video",
+			site_name="YouTube",
+			embed_html=iframe,
+		)
+		response = self.client.get("/posts/public/")
+		self.assertContains(response, "data-embed-load")
+		self.assertContains(response, f"<template>{iframe}</template>")
+		self.assertContains(response, iframe, count=1)
+
 
 class CommentEditedBadgeTests(TestCase):
 	def setUp(self):

@@ -512,9 +512,17 @@ class TG11SignInTests(TestCase):
 
 	def test_existing_account_signs_in_and_can_unlink(self):
 		user = User.objects.create_user(email="known@example.com", username="known", password="secret12345")
+		user.mark_email_verified()
 		response = self._finish_sign_in(email="known@example.com", preferred_username="known")
 		self.assertEqual(response.status_code, 302)
 		self.assertEqual(self.client.session["_auth_user_id"], str(user.pk))
 		response = self.client.post(reverse("tg11_auth:unlink"))
 		self.assertEqual(response.status_code, 302)
 		self.assertFalse(TG11IdentityLink.objects.filter(user=user).exists())
+
+	def test_unverified_local_account_is_not_linked_by_email(self):
+		user = User.objects.create_user(email="known@example.com", username="known", password="secret12345")
+		response = self._finish_sign_in(email="known@example.com", preferred_username="known")
+		self.assertFalse(TG11IdentityLink.objects.filter(user=user).exists())
+		self.assertNotIn("_auth_user_id", self.client.session)
+		self.assertNotEqual(response.status_code, 500)

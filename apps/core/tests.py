@@ -1,13 +1,19 @@
+import json
+
 from django.http import HttpResponse
 from django.core import mail
 from django.core.checks import run_checks
+from django.core.exceptions import MiddlewareNotUsed
+from django.db.models.signals import post_save
 from django.contrib.auth.models import Permission
 from django.test import Client, RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from unittest.mock import patch
 
 from apps.accounts.models import User
+from apps.core.ads_attribution import AdsAttributionMiddleware
 from apps.core.models import AsyncTaskExecution, AsyncTaskFailure
+from apps.core.pagination import paginate_queryset
 from apps.moderation.models import SecurityAuditEvent
 from apps.core.services.email_observability import log_smtp_delivery_event
 from apps.notifications.models import Notification
@@ -27,6 +33,24 @@ def grant_permissions(user, *permission_names):
         app_label, codename = permission_name.split(".", 1)
         permissions.append(Permission.objects.get(content_type__app_label=app_label, codename=codename))
     user.user_permissions.add(*permissions)
+
+
+class PaginationTests(SimpleTestCase):
+    def test_non_integer_page_number_falls_back_to_first_page(self):
+        request = RequestFactory().get("/", {"page": "'><asdf alt=\"\">-f3f3"})
+
+        page = paginate_queryset(request, ["first", "second"], per_page=1)
+
+        self.assertEqual(page.number, 1)
+        self.assertEqual(list(page.object_list), ["first"])
+
+    def test_page_number_past_end_falls_back_to_last_page(self):
+        request = RequestFactory().get("/", {"page": "99"})
+
+        page = paginate_queryset(request, ["first", "second"], per_page=1)
+
+        self.assertEqual(page.number, 2)
+        self.assertEqual(list(page.object_list), ["second"])
 
 
 class MentionAndHashtagLinkifyTests(SimpleTestCase):
@@ -376,6 +400,27 @@ class RootPathAndHealthStatusTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "mailto:support@tg11.org", html=False)
+
+    def test_support_form_honeypot_suppresses_mailto_link(self):
+        response = self.client.post(
+            "/support/",
+            {
+                "support_type": "bug",
+                "subject_summary": "Cannot send DMs",
+                "username": "tester123",
+                "email": "tester@example.com",
+                "message": "Steps: open convo, send button disabled unexpectedly.",
+                "website": "https://spam.example",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "mailto:support@tg11.org?", html=False)
+        self.assertNotContains(response, "Open pre-filled email", html=False)
+
+    def test_support_form_renders_honeypot_field(self):
+        response = self.client.get("/support/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="website"', html=False)
 
 
 class EmailDiagnosticsViewTests(TestCase):
@@ -871,3 +916,40 @@ class InboxViewTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "System update")
+
+
+class AdsAttributionTests(TestCase):
+    CONFIG = {"ADS_REPORT_URL": "https://ads.example/report", "ADS_REPORT_TOKEN": "test-token"}
+
+    def _middleware(self):
+        self.addCleanup(post_save.disconnect, sender=User, dispatch_uid="ads_attribution_signup")
+        return AdsAttributionMiddleware(lambda request: HttpResponse("ok"))
+
+    def test_middleware_is_dropped_when_not_configured(self):
+        with patch.dict("os.environ", {"ADS_REPORT_URL": "", "ADS_REPORT_TOKEN": ""}):
+            with self.assertRaises(MiddlewareNotUsed):
+                self._middleware()
+
+    def test_landing_stores_only_a_numeric_campaign_id(self):
+        with patch.dict("os.environ", self.CONFIG):
+            middleware = self._middleware()
+            response = middleware(RequestFactory().get("/", {"ads_c": "42"}))
+            rejected = middleware(RequestFactory().get("/", {"ads_c": "42; x=1"}))
+        self.assertEqual(response.cookies["ads_c"].value, "42")
+        self.assertNotIn("ads_c", rejected.cookies)
+
+    def test_signup_reports_only_the_campaign_id(self):
+        def create_account(request):
+            User.objects.create_user(email="ad@example.com", username="aduser", password="secret12345")
+            return HttpResponse("ok")
+
+        request = RequestFactory().post("/accounts/signup/")
+        request.COOKIES["ads_c"] = "42"
+        with patch.dict("os.environ", self.CONFIG), patch("apps.core.ads_attribution.threading.Thread") as thread:
+            middleware = self._middleware()
+            middleware.get_response = create_account
+            with self.captureOnCommitCallbacks(execute=True):
+                middleware(request)
+        thread.assert_called_once()
+        body = json.loads(thread.call_args.kwargs["args"][2])
+        self.assertEqual(body, {"campaign_id": 42, "kind": "signup", "value": 0.0})
