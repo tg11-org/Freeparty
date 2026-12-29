@@ -266,7 +266,9 @@ class EncryptedMessageAttachment(TimeStampedModel):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     envelope = models.ForeignKey("private_messages.EncryptedMessageEnvelope", on_delete=models.CASCADE, related_name="attachments")
     client_attachment_id = models.CharField(max_length=128)
-    encrypted_file = models.FileField(upload_to=encrypted_dm_attachment_upload_to)
+    # The two UUIDs in the path take 89 characters before the file name, so the
+    # default max_length of 100 rejects the names the browser generates.
+    encrypted_file = models.FileField(upload_to=encrypted_dm_attachment_upload_to, max_length=255)
     encrypted_size = models.PositiveBigIntegerField(default=0)
 
     class Meta(TimeStampedModel.Meta):
