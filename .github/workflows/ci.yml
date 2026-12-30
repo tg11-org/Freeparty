@@ -38,7 +38,9 @@ jobs:
         run: python manage.py test apps.accounts apps.actors apps.core apps.moderation apps.notifications apps.posts apps.private_messages apps.profiles apps.social
 
   browser-smoke:
-    runs-on: ubuntu-latest
+    # The pinned Playwright cannot install Chromium on Ubuntu 26.04, which
+    # ubuntu-latest now uses. Revisit when upgrading Playwright.
+    runs-on: ubuntu-24.04
     needs: django-tests
     env:
       PLAYWRIGHT_RUN_SMOKE: "1"
