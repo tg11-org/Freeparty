@@ -788,6 +788,48 @@ class PrivateMessagesHtmlFlowTests(TestCase):
         self.assertEqual(attachment.client_attachment_id, "attach-1")
         self.assertEqual(attachment.encrypted_size, len(b"encrypted-blob"))
 
+    def test_browser_generated_attachment_name_can_be_sent_and_downloaded(self):
+        conversation = create_direct_conversation(
+            created_by=self.alice.actor,
+            participant_a=self.alice.actor,
+            participant_b=self.bob.actor,
+        )
+        for user, fingerprint in ((self.alice, "a" * 64), (self.bob, "b" * 64)):
+            UserIdentityKey.objects.create(
+                actor=user.actor,
+                key_id=f"{user.username}-key-1",
+                public_key=f"{user.username}-public-key",
+                fingerprint_hex=fingerprint,
+            )
+
+        # The browser names each upload with 16 random bytes in hex.
+        client_attachment_id = "0123456789abcdef" * 2
+        blob = b"encrypted-blob"
+        self.client.force_login(self.alice)
+        response = self.client.post(
+            f"/messages/{conversation.id}/send/",
+            {
+                "ciphertext": "base64:encrypted-payload",
+                "message_nonce": "nonce-123",
+                "client_message_id": "client-attachment-browser",
+                "attachment_manifest": json.dumps([
+                    {"client_attachment_id": client_attachment_id, "encrypted_size": len(blob)},
+                ]),
+                "encrypted_attachments": SimpleUploadedFile(
+                    f"{client_attachment_id}.bin", blob, content_type="application/octet-stream"
+                ),
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        attachment = EncryptedMessageAttachment.objects.get(envelope__conversation=conversation)
+        self.addCleanup(attachment.encrypted_file.storage.delete, attachment.encrypted_file.name)
+        self.assertTrue(attachment.encrypted_file.name.endswith(f"/{client_attachment_id}.bin"))
+
+        self.client.force_login(self.bob)
+        response = self.client.get(f"/messages/{conversation.id}/attachments/{attachment.id}/download/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(b"".join(response.streaming_content), blob)
+
     def test_download_encrypted_attachment_requires_conversation_participant(self):
         conversation = create_direct_conversation(
             created_by=self.alice.actor,

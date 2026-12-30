@@ -72,8 +72,40 @@ class PostTests(TestCase):
 			},
 		)
 		self.assertEqual(response.status_code, 200)
-		self.assertContains(response, "Only image and video uploads are supported.")
+		self.assertContains(response, "Unsupported file type.")
 		self.assertFalse(Post.objects.filter(content="Bad attachment").exists())
+
+	def test_create_post_rejects_media_extension_with_non_media_content_type(self):
+		client = Client()
+		client.force_login(self.user)
+		upload = SimpleUploadedFile("notes.jpg", b"hello", content_type="text/plain")
+		response = client.post(
+			"/posts/new/",
+			{
+				"content": "Mislabelled attachment",
+				"visibility": Post.Visibility.PUBLIC,
+				"attachment": upload,
+			},
+		)
+		self.assertEqual(response.status_code, 200)
+		self.assertContains(response, "Only image and video uploads are supported.")
+		self.assertFalse(Post.objects.filter(content="Mislabelled attachment").exists())
+
+	def test_create_post_rejects_content_that_does_not_match_extension(self):
+		client = Client()
+		client.force_login(self.user)
+		upload = SimpleUploadedFile("photo.jpg", b"not really a jpeg", content_type="image/jpeg")
+		response = client.post(
+			"/posts/new/",
+			{
+				"content": "Fake image",
+				"visibility": Post.Visibility.PUBLIC,
+				"attachment": upload,
+			},
+		)
+		self.assertEqual(response.status_code, 200)
+		self.assertContains(response, "Uploaded image does not match its file type.")
+		self.assertFalse(Post.objects.filter(content="Fake image").exists())
 
 	def test_create_media_only_post_without_body(self):
 		client = Client()
@@ -595,7 +627,7 @@ class MediaProcessingEnqueueTests(TestCase):
 	@patch("apps.posts.views.process_media_attachment.delay")
 	def test_html_create_post_enqueues_media_processing(self, delay_mock):
 		self.client.force_login(self.user)
-		upload = SimpleUploadedFile("photo.jpg", b"fakejpegdata", content_type="image/jpeg")
+		upload = SimpleUploadedFile("photo.jpg", b"\xff\xd8\xff\xe0\x00\x10JFIF", content_type="image/jpeg")
 		response = self.client.post(
 			"/posts/new/",
 			{
@@ -610,7 +642,7 @@ class MediaProcessingEnqueueTests(TestCase):
 	@patch("apps.posts.api_views.process_media_attachment.delay")
 	def test_api_create_post_enqueues_media_processing(self, delay_mock):
 		self.client.force_login(self.user)
-		upload = SimpleUploadedFile("clip.mp4", b"fakevideodata", content_type="video/mp4")
+		upload = SimpleUploadedFile("clip.mp4", b"\x00\x00\x00\x18ftypmp42", content_type="video/mp4")
 		response = self.client.post(
 			"/api/v1/posts/",
 			data={
@@ -634,7 +666,7 @@ class MediaProcessingEnqueueTests(TestCase):
 	@patch("apps.posts.api_views.process_media_attachment.delay")
 	def test_api_allows_media_only_post_without_body(self, delay_mock):
 		self.client.force_login(self.user)
-		upload = SimpleUploadedFile("image.png", b"fakepng", content_type="image/png")
+		upload = SimpleUploadedFile("image.png", b"\x89PNG\r\n\x1a\n", content_type="image/png")
 		response = self.client.post(
 			"/api/v1/posts/",
 			data={
