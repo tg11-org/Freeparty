@@ -20,6 +20,7 @@ from apps.accounts.forms import (
 	AsyncPasswordResetForm,
 	SignUpForm,
 )
+from apps.accounts.login_limits import client_ip, pending_sign_in
 from apps.accounts.models import AccountActionToken
 from apps.accounts.services import AccountLifecycleService, VerificationService
 from apps.accounts.tasks import send_verification_email
@@ -32,7 +33,7 @@ _TOTP_PENDING_SESSION_KEY = "totp_pending_user_id"
 _TOTP_RECOVERY_CODES_SESSION_KEY = "totp_recovery_codes"
 
 
-@method_decorator(ratelimit(key="ip", rate="10/m", block=True), name="dispatch")
+@method_decorator(ratelimit(key="ip", rate="10/m", method="POST", block=True), name="dispatch")
 class RateLimitedLoginView(LoginView):
 	template_name = "accounts/login.html"
 
@@ -75,6 +76,12 @@ class RateLimitedLoginView(LoginView):
 
 	def form_invalid(self, form):
 		"""Log failed login attempts."""
+		if getattr(self.request, "sign_in_limited", False):
+			form.errors.clear()
+			form.add_error(None, "Too many sign-in attempts. Please wait 15 minutes and try again.")
+			response = self.render_to_response(self.get_context_data(form=form))
+			response.status_code = 429
+			return response
 		email = form.cleaned_data.get("username")  # django login view uses 'username' field
 		if email:
 			try:
@@ -97,12 +104,7 @@ class RateLimitedLoginView(LoginView):
 
 	def _get_client_ip(self, request):
 		"""Extract client IP address from request, accounting for proxies."""
-		x_forwarded_for = request.headers.get("X-Forwarded-For", "")
-		if x_forwarded_for:
-			ip = x_forwarded_for.split(",")[0].strip()
-		else:
-			ip = request.META.get("REMOTE_ADDR", "")
-		return ip
+		return client_ip(request)
 
 
 class RateLimitedLogoutView(LogoutView):
@@ -114,7 +116,7 @@ def logged_out_view(request: HttpRequest) -> HttpResponse:
 	return render(request, "accounts/logged_out.html")
 
 
-@method_decorator(ratelimit(key="ip", rate="5/m", block=True), name="dispatch")
+@method_decorator(ratelimit(key="ip", rate="5/m", method="POST", block=True), name="dispatch")
 class RateLimitedPasswordResetView(PasswordResetView):
 	template_name = "accounts/password_reset_form.html"
 	email_template_name = "accounts/password_reset_email.txt"
@@ -143,12 +145,7 @@ class RateLimitedPasswordResetView(PasswordResetView):
 
 	def _get_client_ip(self, request):
 		"""Extract client IP address from request, accounting for proxies."""
-		x_forwarded_for = request.headers.get("X-Forwarded-For", "")
-		if x_forwarded_for:
-			ip = x_forwarded_for.split(",")[0].strip()
-		else:
-			ip = request.META.get("REMOTE_ADDR", "")
-		return ip
+		return client_ip(request)
 
 
 class RateLimitedPasswordResetConfirmView(PasswordResetConfirmView):
@@ -171,15 +168,10 @@ class RateLimitedPasswordResetConfirmView(PasswordResetConfirmView):
 
 	def _get_client_ip(self, request):
 		"""Extract client IP address from request, accounting for proxies."""
-		x_forwarded_for = request.headers.get("X-Forwarded-For", "")
-		if x_forwarded_for:
-			ip = x_forwarded_for.split(",")[0].strip()
-		else:
-			ip = request.META.get("REMOTE_ADDR", "")
-		return ip
+		return client_ip(request)
 
 
-@ratelimit(key="ip", rate="5/m", block=True)
+@ratelimit(key="ip", rate="5/m", method="POST", block=True)
 @require_http_methods(["GET", "POST"])
 def signup_view(request: HttpRequest) -> HttpResponse:
 	form = SignUpForm(request.POST or None)
@@ -221,12 +213,7 @@ def verify_email_view(request: HttpRequest, token: str) -> HttpResponse:
 
 def _get_client_ip(request):
 	"""Extract client IP address from request, accounting for proxies."""
-	x_forwarded_for = request.headers.get("X-Forwarded-For", "")
-	if x_forwarded_for:
-		ip = x_forwarded_for.split(",")[0].strip()
-	else:
-		ip = request.META.get("REMOTE_ADDR", "")
-	return ip
+	return client_ip(request)
 
 
 @ratelimit(key="user_or_ip", rate="3/h", block=True)
@@ -413,6 +400,7 @@ def enroll_totp_view(request: HttpRequest) -> HttpResponse:
 
 
 @ratelimit(key="ip", rate="10/5m", method="POST", block=True)
+@ratelimit(key=pending_sign_in, rate="10/15m", method="POST", block=True)
 @require_http_methods(["GET", "POST"])
 def totp_confirm_login_view(request: HttpRequest) -> HttpResponse:
 	"""Second step of login: verify TOTP code for users with an enrolled device."""

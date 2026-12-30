@@ -216,6 +216,8 @@ else:
     }
 
 RATELIMIT_USE_CACHE = "default"
+# The visitor's own address, not the Docker gateway every request arrives from.
+RATELIMIT_IP_META_KEY = "apps.accounts.login_limits.client_ip"
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
@@ -227,6 +229,7 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": env.int("API_PAGE_SIZE", default=20),
+    "NUM_PROXIES": 1,  # Apache: only the last X-Forwarded-For entry is trusted
     "DEFAULT_THROTTLE_CLASSES": [
         "rest_framework.throttling.UserRateThrottle",
         "rest_framework.throttling.AnonRateThrottle",
@@ -400,6 +403,7 @@ if ACCOUNT_PURGE_ENABLED:
 # and data; only the TG11 UUID is stored, in tg11_auth_tg11identitylink.
 # See TG11Accounts docs/TG11_IDENTITY.md.
 AUTHENTICATION_BACKENDS = [
+    "apps.accounts.login_limits.LimitedModelBackend",  # first: limits wrong passwords everywhere
     "django.contrib.auth.backends.ModelBackend",
     "tg11_auth.backends.TG11Backend",
 ]
